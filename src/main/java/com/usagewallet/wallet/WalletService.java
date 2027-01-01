@@ -8,7 +8,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class WalletService {
+public class WalletService {
+
+    /** Largest amount accepted in one request. */
+    public static final long MAX_AMOUNT = 1_000_000_000_000L;
 
     private final WalletRepository wallets;
     private final LedgerRepository ledger;
@@ -34,12 +37,12 @@ class WalletService {
 
     @Transactional
     TransactionResponse topUp(UUID walletId, long amount) {
-        return move(walletId, LedgerEntry.Type.TOPUP, amount, null, null);
+        return move(walletId, LedgerEntry.Type.TOPUP, amount, 0, null, null, null);
     }
 
     @Transactional
     TransactionResponse charge(UUID walletId, long amount) {
-        return move(walletId, LedgerEntry.Type.CHARGE, -amount, null, null);
+        return move(walletId, LedgerEntry.Type.CHARGE, -amount, 0, null, null, null);
     }
 
     @Transactional
@@ -50,7 +53,7 @@ class WalletService {
         if (correctsEntryId != null && !ledger.existsByWalletIdAndId(walletId, correctsEntryId)) {
             throw Problems.invalidRequest("correctsEntryId is not an entry of this wallet.");
         }
-        return move(walletId, LedgerEntry.Type.ADJUSTMENT, amount, correctsEntryId, reason);
+        return move(walletId, LedgerEntry.Type.ADJUSTMENT, amount, 0, null, correctsEntryId, reason);
     }
 
     @Transactional(readOnly = true)
@@ -62,14 +65,35 @@ class WalletService {
         return new HistoryResponse(items, entries.size() > limit ? items.getLast().id() : null);
     }
 
+    /** Sets credits aside. This is not a ledger entry, because nothing has been spent. */
+    @Transactional
+    public void hold(UUID walletId, long amount) {
+        change(walletId, 0, amount);
+    }
+
+    @Transactional
+    public void releaseHold(UUID walletId, long amount) {
+        change(walletId, 0, -amount);
+    }
+
+    /** Ends a hold and charges the real cost in one update, so the freed credits cannot be taken in between. */
+    @Transactional
+    public void captureHold(UUID walletId, UUID reservationId, long held, long cost) {
+        move(walletId, LedgerEntry.Type.CAPTURE, -cost, -held, reservationId, null, null);
+    }
+
     /** The only place that changes a balance: the update and its ledger entry always commit together. */
-    private TransactionResponse move(UUID walletId, LedgerEntry.Type type, long amount, Long correctsEntryId,
-            String reason) {
-        if (wallets.addToBalance(walletId, amount) == 0) {
-            throw Problems.insufficientCredits();
-        }
+    private TransactionResponse move(UUID walletId, LedgerEntry.Type type, long amount, long reservedChange,
+            UUID reservationId, Long correctsEntryId, String reason) {
+        change(walletId, amount, reservedChange);
         long balanceAfter = wallets.findById(walletId).orElseThrow().getBalance();
         return TransactionResponse.of(ledger.save(
-                new LedgerEntry(walletId, type, amount, balanceAfter, correctsEntryId, reason)));
+                new LedgerEntry(walletId, type, amount, balanceAfter, reservationId, correctsEntryId, reason)));
+    }
+
+    private void change(UUID walletId, long balanceChange, long reservedChange) {
+        if (wallets.change(walletId, balanceChange, reservedChange) == 0) {
+            throw Problems.insufficientCredits();
+        }
     }
 }

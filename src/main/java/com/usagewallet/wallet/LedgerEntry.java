@@ -29,6 +29,7 @@ class LedgerEntry {
     private Type type;
     private long amount;
     private long balanceAfter;
+    private UUID reservationId;
     private Long correctsEntryId;
     private String reason;
     @Generated
@@ -38,11 +39,13 @@ class LedgerEntry {
     protected LedgerEntry() {
     }
 
-    LedgerEntry(UUID walletId, Type type, long amount, long balanceAfter, Long correctsEntryId, String reason) {
+    LedgerEntry(UUID walletId, Type type, long amount, long balanceAfter, UUID reservationId,
+            Long correctsEntryId, String reason) {
         this.walletId = walletId;
         this.type = type;
         this.amount = amount;
         this.balanceAfter = balanceAfter;
+        this.reservationId = reservationId;
         this.correctsEntryId = correctsEntryId;
         this.reason = reason;
     }
@@ -61,6 +64,10 @@ class LedgerEntry {
 
     long getBalanceAfter() {
         return balanceAfter;
+    }
+
+    UUID getReservationId() {
+        return reservationId;
     }
 
     Long getCorrectsEntryId() {

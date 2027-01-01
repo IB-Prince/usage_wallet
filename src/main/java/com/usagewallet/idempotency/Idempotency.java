@@ -16,6 +16,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class Idempotency {
 
+    public static final String HEADER = "Idempotency-Key";
+
     private record Stored(String requestHash, String responseBody) {
     }
 

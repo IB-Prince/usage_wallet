@@ -31,6 +31,20 @@ public final class Problems {
         return problem(HttpStatus.CONFLICT, "insufficient-credits", "The wallet does not have enough available credits.");
     }
 
+    public static ErrorResponseException reservationNotFound() {
+        return problem(HttpStatus.NOT_FOUND, "reservation-not-found", "This wallet has no reservation with this id.");
+    }
+
+    public static ErrorResponseException reservationClosed() {
+        return problem(HttpStatus.CONFLICT, "reservation-closed",
+                "The reservation was already captured or released, or it has expired.");
+    }
+
+    public static ErrorResponseException captureExceedsReservation() {
+        return problem(HttpStatus.CONFLICT, "capture-exceeds-reservation",
+                "A capture cannot be larger than the reserved amount.");
+    }
+
     public static ErrorResponseException idempotencyKeyReused() {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "idempotency-key-reused",
                 "This Idempotency-Key was already used for a different request.");

@@ -20,13 +20,13 @@ interface WalletRepository extends Repository<Wallet, UUID> {
     int insertIfAbsent(UUID id, String customerId);
 
     /**
-     * Adds a positive or negative amount, unless that would take credits the wallet does not have available.
-     * Returns 0 in that case. PostgreSQL rechecks the condition after waiting for a concurrent update,
-     * and the row stays locked until commit.
+     * Changes the balance and the reserved credits together, unless that would leave fewer than zero
+     * credits available. Returns 0 in that case. PostgreSQL rechecks the condition after waiting for a
+     * concurrent update, and the row stays locked until commit.
      */
     @Modifying(clearAutomatically = true)
     @Query(nativeQuery = true, value = """
-            UPDATE wallet SET balance = balance + :amount
-            WHERE id = :id AND balance - reserved + :amount >= 0""")
-    int addToBalance(UUID id, long amount);
+            UPDATE wallet SET balance = balance + :balanceChange, reserved = reserved + :reservedChange
+            WHERE id = :id AND balance + :balanceChange - reserved - :reservedChange >= 0""")
+    int change(UUID id, long balanceChange, long reservedChange);
 }

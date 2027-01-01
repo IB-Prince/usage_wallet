@@ -1,5 +1,7 @@
 package com.usagewallet.wallet;
 
+import static com.usagewallet.wallet.WalletService.MAX_AMOUNT;
+
 import java.util.UUID;
 
 import com.usagewallet.idempotency.Idempotency;
@@ -26,8 +28,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/wallets")
 class WalletController {
 
-    static final String IDEMPOTENCY_KEY = "Idempotency-Key";
-    static final long MAX_AMOUNT = 1_000_000_000_000L;
     /** PostgreSQL text cannot hold a NUL character, and no control character belongs in these fields. */
     static final String NO_CONTROL_CHARACTERS = "\\P{Cntrl}*";
 
@@ -65,7 +65,7 @@ class WalletController {
 
     @PostMapping("/{walletId}/topups")
     @ResponseStatus(HttpStatus.CREATED)
-    TransactionResponse topUp(@PathVariable UUID walletId, @RequestHeader(IDEMPOTENCY_KEY) String key,
+    TransactionResponse topUp(@PathVariable UUID walletId, @RequestHeader(Idempotency.HEADER) String key,
             @Valid @RequestBody AmountRequest request) {
         return idempotency.once(walletId, key, "topup", request, TransactionResponse.class,
                 () -> wallets.topUp(walletId, request.amount()));
@@ -73,7 +73,7 @@ class WalletController {
 
     @PostMapping("/{walletId}/charges")
     @ResponseStatus(HttpStatus.CREATED)
-    TransactionResponse charge(@PathVariable UUID walletId, @RequestHeader(IDEMPOTENCY_KEY) String key,
+    TransactionResponse charge(@PathVariable UUID walletId, @RequestHeader(Idempotency.HEADER) String key,
             @Valid @RequestBody AmountRequest request) {
         return idempotency.once(walletId, key, "charge", request, TransactionResponse.class,
                 () -> wallets.charge(walletId, request.amount()));
@@ -81,7 +81,7 @@ class WalletController {
 
     @PostMapping("/{walletId}/adjustments")
     @ResponseStatus(HttpStatus.CREATED)
-    TransactionResponse adjust(@PathVariable UUID walletId, @RequestHeader(IDEMPOTENCY_KEY) String key,
+    TransactionResponse adjust(@PathVariable UUID walletId, @RequestHeader(Idempotency.HEADER) String key,
             @Valid @RequestBody AdjustmentRequest request) {
         return idempotency.once(walletId, key, "adjustment", request, TransactionResponse.class,
                 () -> wallets.adjust(walletId, request.amount(), request.reason(), request.correctsEntryId()));
