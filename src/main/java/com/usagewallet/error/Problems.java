@@ -1,0 +1,44 @@
+package com.usagewallet.error;
+
+import java.net.URI;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.ErrorResponseException;
+
+/** Errors clients can act on. The problem type is stable; the detail text is not. */
+public final class Problems {
+
+    private Problems() {
+    }
+
+    public static ErrorResponseException invalidRequest(String detail) {
+        return problem(HttpStatus.BAD_REQUEST, "invalid-request", detail);
+    }
+
+    public static ErrorResponseException walletNotFound() {
+        return problem(HttpStatus.NOT_FOUND, "wallet-not-found", "No wallet has this id.");
+    }
+
+    public static ErrorResponseException walletExists(UUID walletId) {
+        var problem = problem(HttpStatus.CONFLICT, "wallet-exists", "This customer already has a wallet.");
+        problem.getBody().setProperty("walletId", walletId);
+        return problem;
+    }
+
+    public static ErrorResponseException insufficientCredits() {
+        return problem(HttpStatus.CONFLICT, "insufficient-credits", "The wallet does not have enough available credits.");
+    }
+
+    public static ErrorResponseException idempotencyKeyReused() {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "idempotency-key-reused",
+                "This Idempotency-Key was already used for a different request.");
+    }
+
+    private static ErrorResponseException problem(HttpStatus status, String type, String detail) {
+        var body = ProblemDetail.forStatusAndDetail(status, detail);
+        body.setType(URI.create("urn:usage-wallet:" + type));
+        return new ErrorResponseException(status, body, null);
+    }
+}

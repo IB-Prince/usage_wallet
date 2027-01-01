@@ -11,9 +11,10 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
-  mvc:
-    problemdetails:
-      enabled: true
+  jackson:
+    deserialization:
+      # Reject 1.5 credits instead of silently rounding it to 1.
+      accept-float-as-int: false
 
 usage-wallet:
   security:
