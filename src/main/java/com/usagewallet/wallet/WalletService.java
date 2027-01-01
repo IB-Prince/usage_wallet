@@ -37,12 +37,26 @@ public class WalletService {
 
     @Transactional
     TransactionResponse topUp(UUID walletId, long amount) {
-        return move(walletId, LedgerEntry.Type.TOPUP, amount, 0, null, null, null);
+        return move(walletId, LedgerEntry.Type.TOPUP, amount, 0, null, null, null, null);
+    }
+
+    /** Returns false if this payment was already credited. */
+    @Transactional
+    public boolean topUpFromStripe(UUID walletId, long credits, String stripeSessionId) {
+        // An update that changes nothing locks the wallet, so two events for one payment are checked in turn.
+        if (wallets.change(walletId, 0, 0) == 0) {
+            throw Problems.walletNotFound();
+        }
+        if (ledger.existsByStripeSessionId(stripeSessionId)) {
+            return false;
+        }
+        move(walletId, LedgerEntry.Type.TOPUP, credits, 0, null, stripeSessionId, null, null);
+        return true;
     }
 
     @Transactional
     TransactionResponse charge(UUID walletId, long amount) {
-        return move(walletId, LedgerEntry.Type.CHARGE, -amount, 0, null, null, null);
+        return move(walletId, LedgerEntry.Type.CHARGE, -amount, 0, null, null, null, null);
     }
 
     @Transactional
@@ -53,7 +67,12 @@ public class WalletService {
         if (correctsEntryId != null && !ledger.existsByWalletIdAndId(walletId, correctsEntryId)) {
             throw Problems.invalidRequest("correctsEntryId is not an entry of this wallet.");
         }
-        return move(walletId, LedgerEntry.Type.ADJUSTMENT, amount, 0, null, correctsEntryId, reason);
+        return move(walletId, LedgerEntry.Type.ADJUSTMENT, amount, 0, null, null, correctsEntryId, reason);
+    }
+
+    @Transactional(readOnly = true)
+    public void requireWallet(UUID id) {
+        get(id);
     }
 
     @Transactional(readOnly = true)
@@ -79,16 +98,17 @@ public class WalletService {
     /** Ends a hold and charges the real cost in one update, so the freed credits cannot be taken in between. */
     @Transactional
     public void captureHold(UUID walletId, UUID reservationId, long held, long cost) {
-        move(walletId, LedgerEntry.Type.CAPTURE, -cost, -held, reservationId, null, null);
+        move(walletId, LedgerEntry.Type.CAPTURE, -cost, -held, reservationId, null, null, null);
     }
 
     /** The only place that changes a balance: the update and its ledger entry always commit together. */
     private TransactionResponse move(UUID walletId, LedgerEntry.Type type, long amount, long reservedChange,
-            UUID reservationId, Long correctsEntryId, String reason) {
+            UUID reservationId, String stripeSessionId, Long correctsEntryId, String reason) {
         change(walletId, amount, reservedChange);
         long balanceAfter = wallets.findById(walletId).orElseThrow().getBalance();
         return TransactionResponse.of(ledger.save(
-                new LedgerEntry(walletId, type, amount, balanceAfter, reservationId, correctsEntryId, reason)));
+                new LedgerEntry(walletId, type, amount, balanceAfter, reservationId,
+                stripeSessionId, correctsEntryId, reason)));
     }
 
     private void change(UUID walletId, long balanceChange, long reservedChange) {

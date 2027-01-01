@@ -37,9 +37,7 @@ public class Idempotency {
     @Transactional
     public <T> T once(UUID walletId, String key, String operation, Object request, Class<T> responseType,
             Supplier<T> action) {
-        if (key.isBlank() || key.length() > 255) {
-            throw Problems.invalidRequest("Idempotency-Key must have 1 to 255 characters.");
-        }
+        requireValid(key);
         String hash = sha256(operation + ":" + json.writeValueAsString(request));
 
         // If another transaction holds the same key, this insert waits until that one commits or rolls back.
@@ -67,6 +65,18 @@ public class Idempotency {
                 WHERE wallet_id = :wallet AND idempotency_key = :key""")
                 .param("body", json.writeValueAsString(response)).param("wallet", walletId).param("key", key).update();
         return response;
+    }
+
+    /** A key for an outside service, unique per wallet and short enough for any length of input. */
+    public static String scopedKey(UUID walletId, String key) {
+        requireValid(key);
+        return sha256(walletId + ":" + key);
+    }
+
+    private static void requireValid(String key) {
+        if (key.isBlank() || key.length() > 255) {
+            throw Problems.invalidRequest("Idempotency-Key must have 1 to 255 characters.");
+        }
     }
 
     private static String sha256(String text) {

@@ -13,5 +13,7 @@ interface LedgerRepository extends Repository<LedgerEntry, Long> {
 
     boolean existsByWalletIdAndId(UUID walletId, long id);
 
+    boolean existsByStripeSessionId(String stripeSessionId);
+
     List<LedgerEntry> findByWalletIdAndIdLessThanOrderByIdDesc(UUID walletId, long before, Limit limit);
 }

@@ -45,6 +45,14 @@ public final class Problems {
                 "A capture cannot be larger than the reserved amount.");
     }
 
+    public static ErrorResponseException stripeDisabled() {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "stripe-disabled", "Stripe is not configured on this server.");
+    }
+
+    public static ErrorResponseException stripeError() {
+        return problem(HttpStatus.BAD_GATEWAY, "stripe-error", "Stripe could not start the payment. Try again.");
+    }
+
     public static ErrorResponseException idempotencyKeyReused() {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "idempotency-key-reused",
                 "This Idempotency-Key was already used for a different request.");

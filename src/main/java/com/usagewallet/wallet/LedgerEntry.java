@@ -30,6 +30,7 @@ class LedgerEntry {
     private long amount;
     private long balanceAfter;
     private UUID reservationId;
+    private String stripeSessionId;
     private Long correctsEntryId;
     private String reason;
     @Generated
@@ -40,12 +41,13 @@ class LedgerEntry {
     }
 
     LedgerEntry(UUID walletId, Type type, long amount, long balanceAfter, UUID reservationId,
-            Long correctsEntryId, String reason) {
+            String stripeSessionId, Long correctsEntryId, String reason) {
         this.walletId = walletId;
         this.type = type;
         this.amount = amount;
         this.balanceAfter = balanceAfter;
         this.reservationId = reservationId;
+        this.stripeSessionId = stripeSessionId;
         this.correctsEntryId = correctsEntryId;
         this.reason = reason;
     }

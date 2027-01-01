@@ -31,6 +31,8 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
                         .permitAll()
+                        // Stripe proves itself with a signature, which StripeWebhook checks.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stripe/webhook").permitAll()
                         // Only an admin may create credits without a payment.
                         .requestMatchers(HttpMethod.POST, "/api/v1/wallets/*/topups", "/api/v1/wallets/*/adjustments")
                         .hasRole("ADMIN")
