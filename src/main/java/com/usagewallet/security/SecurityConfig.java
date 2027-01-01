@@ -29,7 +29,8 @@ class SecurityConfig {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
+                        .requestMatchers("/", "/index.html", "/app.js", "/actuator/health/**",
+                                "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
                         .permitAll()
                         // Stripe proves itself with a signature, which StripeWebhook checks.
                         .requestMatchers(HttpMethod.POST, "/api/v1/stripe/webhook").permitAll()

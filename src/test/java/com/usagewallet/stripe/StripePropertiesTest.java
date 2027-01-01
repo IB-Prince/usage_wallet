@@ -19,7 +19,7 @@ class StripePropertiesTest {
             .withPropertyValues("usage-wallet.stripe.app-url=http://localhost", "usage-wallet.stripe.api-base=http://localhost");
 
     @ParameterizedTest
-    @ValueSource(strings = { "sk_live_abc123", "rk_live_abc123", "pk_test_abc123", "abc123" })
+    @ValueSource(strings = { "sk_live_abc123", "rk_live_abc123", "rkcs_live_abc123", "pk_test_abc123", "abc123" })
     void refusesToStartWithoutATestKeyAndDoesNotLogIt(String key) {
         app.withPropertyValues("usage-wallet.stripe.secret-key=" + key, "usage-wallet.stripe.webhook-secret=whsec_x")
                 .run(context -> {
@@ -40,10 +40,16 @@ class StripePropertiesTest {
                 .run(context -> assertThat(context).getFailure().hasStackTraceContaining("must be set together"));
     }
 
-    @Test
-    void startsWithTestKeysOrWithoutStripe() {
-        app.withPropertyValues("usage-wallet.stripe.secret-key=sk_test_x", "usage-wallet.stripe.webhook-secret=whsec_x")
+    /** Secret key, restricted key, and the key of an anonymous sandbox from "stripe sandbox create". */
+    @ParameterizedTest
+    @ValueSource(strings = { "sk_test_x", "rk_test_x", "rkcs_test_x" })
+    void startsWithAnyKindOfTestKey(String key) {
+        app.withPropertyValues("usage-wallet.stripe.secret-key=" + key, "usage-wallet.stripe.webhook-secret=whsec_x")
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void startsWithoutStripe() {
         app.withPropertyValues("usage-wallet.stripe.secret-key=", "usage-wallet.stripe.webhook-secret=")
                 .run(context -> assertThat(context).hasNotFailed());
     }

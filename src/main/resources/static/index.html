@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Usage Wallet demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --desk: light-dark(#d5dccb, #141a16);
+    --paper: light-dark(#fbfaf1, #202822);
+    --rule: light-dark(#cbd8c8, #36433a);
+    --ink: light-dark(#1b2a22, #e6ecdf);
+    --faint: light-dark(#55655b, #a0aea3);
+    --in: light-dark(#17653f, #7fd6a2);
+    --out: light-dark(#a5301f, #ff9d88);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "P052", Georgia, serif;
+    --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; padding: clamp(1rem, 5vw, 4rem) 1rem; background: var(--desk); color: var(--ink); font: 1.0625rem/1.5 var(--serif); }
+  /* A cash-register tape: ruled paper, a margin line, a torn lower edge. */
+  main { max-width: 44rem; margin: auto; padding: clamp(1.25rem, 4vw, 2.5rem); padding-bottom: 3.5rem; background: var(--paper);
+    border-top: 6px solid var(--in);
+    mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / 16px 8px repeat-x; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  h1 { margin: 0; font-size: 1.25rem; font-style: italic; font-weight: 600; }
+  h2 { margin: 2.5rem 0 .5rem; font-size: 1.0625rem; font-style: italic; font-weight: 600; }
+  form { display: grid; gap: 1rem; max-width: 22rem; margin-top: 1.5rem; }
+  label { display: grid; gap: .25rem; }
+  input { font: 1rem var(--mono); padding: .6rem .7rem; color: inherit; background: transparent; border: 1px solid var(--faint); border-radius: 2px; }
+  button { font: 600 1rem var(--serif); padding: .7rem 1.1rem; border: 1px solid var(--ink); border-radius: 2px; background: var(--ink); color: var(--paper); cursor: pointer; }
+  button:hover { background: var(--in); border-color: var(--in); }
+  button.quiet { background: none; color: inherit; font-weight: 400; padding: .35rem .7rem; }
+  button.quiet:hover { color: var(--in); }
+  button:disabled { opacity: .55; cursor: wait; }
+  :focus-visible { outline: 3px solid var(--in); outline-offset: 2px; }
+  .balance { margin: 1rem 0 0; font: 600 clamp(3rem, 14vw, 6rem)/1 var(--mono); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .detail { margin: .5rem 0 1.5rem; color: var(--faint); }
+  #message { min-height: 1.5em; margin: 1rem 0 0; }
+  #message.error { color: var(--out); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font: .9375rem/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 400; color: var(--faint); }
+  th, td { padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  th.num, td.num { text-align: right; }
+  th:last-child, td:last-child { padding-right: 0; }
+  .in { color: var(--in); } .out { color: var(--out); }
+  tr.new { animation: print .5s ease-out; }
+  @keyframes print { from { opacity: 0; transform: translateY(-.6rem); } }
+  @media (prefers-reduced-motion: reduce) { tr.new { animation: none; } }
+  #older { margin-top: 1rem; }
+  @media (max-width: 34rem) {
+    table { font-size: .8125rem; }
+    td:first-child { white-space: normal; }
+    th, td { padding-right: .5rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Usage Wallet</h1>
+    <button class="quiet" id="signout" hidden>Sign out</button>
+  </header>
+  <p id="message" role="status"></p>
+
+  <form id="signin">
+    <label>Account <input id="user" value="admin" autocomplete="username" required></label>
+    <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+    <label>Customer ID <input id="customer" value="demo-customer" maxlength="255" required></label>
+    <button>Open wallet</button>
+  </form>
+
+  <section id="wallet" hidden>
+    <p class="balance" id="balance">0</p>
+    <p class="detail" id="detail"></p>
+    <button id="topup">Add $5.00 of test credits</button>
+
+    <h2>History</h2>
+    <p id="empty">No transactions yet.</p>
+    <div class="scroll" id="history" hidden>
+      <table>
+        <thead><tr><th scope="col">Time</th><th scope="col">Type</th><th scope="col" class="num">Credits</th><th scope="col" class="num">Balance</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <button class="quiet" id="older" hidden>Show older</button>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

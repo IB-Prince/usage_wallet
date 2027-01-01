@@ -10,7 +10,7 @@ record StripeProperties(String secretKey, String webhookSecret, String appUrl, S
         if (secretKey.isBlank() != webhookSecret.isBlank()) {
             throw new IllegalArgumentException("STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together");
         }
-        if (!secretKey.isBlank() && !secretKey.startsWith("sk_test_") && !secretKey.startsWith("rk_test_")) {
+        if (!secretKey.isBlank() && !secretKey.matches("(sk|rk|rkcs)_test_.+")) {
             throw new IllegalArgumentException("STRIPE_SECRET_KEY must be a test-mode key");
         }
     }
