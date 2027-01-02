@@ -81,7 +81,7 @@ WHERE id = :id AND balance + :balanceChange - reserved - :reservedChange >= 0
 
 **The database has the last word.** Check constraints refuse a negative balance and a capture above the reserved amount. Triggers refuse any update, delete or truncate on the ledger, a balance that does not match the last ledger entry, a change to a closed reservation, and refunding an entry twice.
 
-**One winner per reservation.** Capture, release and expiry each require the status to be `HELD`. An expiry job runs every 30 seconds.
+**One winner per reservation.** Capture, release and expiry each require the status to be `HELD`. An expiry job runs every second.
 
 **Stripe is credited once.** Credits are added only after a signed webhook says the payment is paid. The checkout session id is unique in the ledger, because Stripe may repeat an event or send two events for one payment.
 

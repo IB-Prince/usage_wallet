@@ -4,6 +4,7 @@ import static com.usagewallet.WalletApi.newKey;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -47,6 +48,18 @@ class ReservationExpiryTest {
         assertThat(status(overdue)).isEqualTo("EXPIRED");
         assertThat(status(current)).isEqualTo("HELD");
         assertWallet(wallet, 100, 30);
+    }
+
+    /** Nothing here calls the job, so this also proves that the schedule works. */
+    @Test
+    void expiredHoldSoonStopsBlockingCharges() throws Exception {
+        String wallet = api.createWalletWith(100);
+        api.post("/api/v1/wallets/" + wallet + "/reservations", newKey(), Map.of("amount", 100, "expiresInSeconds", 1));
+        assertThat(api.move(wallet, "charges", newKey(), 1).status()).isEqualTo(409);
+
+        Thread.sleep(4_000);
+
+        assertThat(api.move(wallet, "charges", newKey(), 1).status()).isEqualTo(201);
     }
 
     @Test
@@ -111,12 +124,12 @@ class ReservationExpiryTest {
     }
 
     @Test
-    void expiryRunsEvery30Seconds(@Autowired ScheduledTaskHolder scheduler) {
+    void expiryRunsEverySecond(@Autowired ScheduledTaskHolder scheduler) {
         assertThat(scheduler.getScheduledTasks())
                 .filteredOn(task -> task.toString().contains("ReservationExpiry"))
                 .singleElement()
                 .satisfies(task -> assertThat(((FixedDelayTask) task.getTask()).getIntervalDuration())
-                        .isEqualTo(Duration.ofSeconds(30)));
+                        .isEqualTo(Duration.ofSeconds(1)));
     }
 
     private void setReserved(String wallet, long reserved) {

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 class ReservationExpiry {
 
-    // ponytail: at most 1000 per run, loop until empty if more than about 30 reservations expire per second
+    // ponytail: at most 1000 per run, loop until empty if more expire per second
     private static final Limit BATCH = Limit.of(1000);
     private static final Logger log = LoggerFactory.getLogger(ReservationExpiry.class);
 
@@ -27,8 +27,11 @@ class ReservationExpiry {
         this.service = service;
     }
 
-    /** One transaction per reservation, so a failure affects only that one and is retried on the next run. */
-    @Scheduled(fixedDelay = 30, timeUnit = TimeUnit.SECONDS)
+    /**
+     * One transaction per reservation, so a failure affects only that one and is retried on the next run.
+     * An overdue hold blocks its credits until the job runs. An empty run is one small index lookup.
+     */
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.SECONDS)
     void expireOverdue() {
         int expired = 0;
         for (UUID id : reservations.findOverdue(BATCH)) {
