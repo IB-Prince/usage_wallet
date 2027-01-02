@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/usage_wallet}
     username: ${DB_USER:usage_wallet}
     password: ${DB_PASSWORD}
+    hikari:
+      # One stuck wallet must not hold every connection. Both timeouts become a 503 that is safe to retry.
+      connection-init-sql: SET lock_timeout = '2s'
+      connection-timeout: 10000
   jpa:
     open-in-view: false
     hibernate:

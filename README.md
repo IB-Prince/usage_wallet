@@ -122,7 +122,7 @@ stripe listen --forward-to localhost:8080/api/v1/stripe/webhook
 ## Limits
 
 - **Refunds and disputes** are not handled automatically. The credits may already be spent, and a balance cannot go below zero. Use an adjustment.
-- **One busy wallet** processes its changes one at a time. Different wallets do not wait for each other.
+- **One busy wallet** processes its changes one at a time. A request that waits 2 seconds for it gets a 503 and can be retried with the same key. All wallets share one connection pool, so a stuck wallet can slow the others down for about that long.
 - **Late captures fail.** If a job outlives its reservation, the capture is rejected. Choose a long enough expiry.
 - **Idempotency records** are never deleted.
 - **The ledger trigger** stops mistakes, not a database owner, who could remove it.

@@ -2,6 +2,7 @@ package com.usagewallet.security;
 
 import java.io.IOException;
 
+import com.usagewallet.error.Problems;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -70,6 +71,6 @@ class SecurityConfig {
             throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        json.writeValue(response.getOutputStream(), ProblemDetail.forStatusAndDetail(status, detail));
+        json.writeValue(response.getOutputStream(), Problems.withType(ProblemDetail.forStatusAndDetail(status, detail)));
     }
 }

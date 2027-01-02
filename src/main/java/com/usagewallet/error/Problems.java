@@ -1,6 +1,7 @@
 package com.usagewallet.error;
 
 import java.net.URI;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -62,9 +63,33 @@ public final class Problems {
                 "This Idempotency-Key was already used for a different request.");
     }
 
+    static ErrorResponseException busy() {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "busy",
+                "The server or this wallet is busy. Retry with the same Idempotency-Key.");
+    }
+
+    static ErrorResponseException internalError() {
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "internal-error", "Something went wrong on the server.");
+    }
+
+    /** Gives an error made by Spring a stable type, named after its status. */
+    public static ProblemDetail withType(ProblemDetail body) {
+        if (body.getType() == null || body.getType().toString().equals("about:blank")) {
+            var status = HttpStatus.resolve(body.getStatus());
+            String type = status == null || status == HttpStatus.BAD_REQUEST ? "invalid-request"
+                    : status.name().toLowerCase(Locale.ROOT).replace('_', '-');
+            body.setType(type(type));
+        }
+        return body;
+    }
+
     private static ErrorResponseException problem(HttpStatus status, String type, String detail) {
         var body = ProblemDetail.forStatusAndDetail(status, detail);
-        body.setType(URI.create("urn:usage-wallet:" + type));
+        body.setType(type(type));
         return new ErrorResponseException(status, body, null);
+    }
+
+    private static URI type(String name) {
+        return URI.create("urn:usage-wallet:" + name);
     }
 }
