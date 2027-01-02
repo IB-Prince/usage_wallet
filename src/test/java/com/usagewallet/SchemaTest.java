@@ -87,6 +87,37 @@ class SchemaTest {
     }
 
     @Test
+    void correctionsCannotReverseAnEntryMoreThanOnce() {
+        long entry = insertEntry("TOPUP", 100);
+        String sql = """
+                INSERT INTO ledger_entry (wallet_id, type, amount, balance_after, reason, corrects_entry_id)
+                VALUES (?, 'ADJUSTMENT', ?, 0, 'typo', ?)""";
+        run(sql, wallet, -60, entry);
+
+        assertViolates("ledger_entry_correction_within_entry", () -> run(sql, wallet, -41, entry));
+        run(sql, wallet, -40, entry);
+        run(sql, wallet, 5, entry);
+    }
+
+    @Test
+    void balanceCannotChangeWithoutALedgerEntry() {
+        assertViolates("wallet_balance_matches_ledger", () -> run("UPDATE wallet SET balance = 5 WHERE id = ?", wallet));
+        assertViolates("wallet_balance_matches_ledger", () -> run(
+                "INSERT INTO wallet (id, customer_id, balance) VALUES (?, ?, 5)", UUID.randomUUID(), "rich-" + wallet));
+    }
+
+    @Test
+    void closedReservationCannotChangeItsOutcome() {
+        UUID reservation = insertReservation(wallet);
+        run("UPDATE reservation SET status = 'RELEASED' WHERE id = ?", reservation);
+
+        for (String change : new String[] { "status = 'HELD'", "status = 'CAPTURED', captured_amount = 1", "amount = 51" }) {
+            assertViolates("reservation_closed_is_final",
+                    () -> run("UPDATE reservation SET " + change + " WHERE id = ?", reservation));
+        }
+    }
+
+    @Test
     void stripeSessionIsCreditedOnce() {
         String session = "cs_test_" + UUID.randomUUID();
         insertStripeTopup(session);

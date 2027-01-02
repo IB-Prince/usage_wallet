@@ -32,6 +32,11 @@ public final class Problems {
         return problem(HttpStatus.CONFLICT, "insufficient-credits", "The wallet does not have enough available credits.");
     }
 
+    public static ErrorResponseException correctionExceedsEntry() {
+        return problem(HttpStatus.CONFLICT, "correction-exceeds-entry",
+                "The corrections of an entry cannot add up to more than the entry itself.");
+    }
+
     public static ErrorResponseException reservationNotFound() {
         return problem(HttpStatus.NOT_FOUND, "reservation-not-found", "This wallet has no reservation with this id.");
     }

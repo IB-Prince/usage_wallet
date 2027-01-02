@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.usagewallet.IntegrationTest;
+import com.usagewallet.Simultaneously;
 import com.usagewallet.WalletApi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,36 @@ class LedgerTest {
     }
 
     @Test
+    void correctionsCannotReverseAnEntryMoreThanOnce() {
+        String wallet = api.createWalletWith(100);
+        long charge = api.move(wallet, "charges", newKey(), 30).body().get("id").asLong();
+
+        assertThat(correct(wallet, charge, 10).status()).isEqualTo(201);
+        var tooMuch = correct(wallet, charge, 21);
+        assertThat(tooMuch.status()).isEqualTo(409);
+        assertThat(tooMuch.problem()).isEqualTo("urn:usage-wallet:correction-exceeds-entry");
+        assertThat(correct(wallet, charge, 20).status()).isEqualTo(201);
+        assertThat(correct(wallet, charge, 1).status()).isEqualTo(409);
+        assertThat(api.balance(wallet)).isEqualTo(100);
+
+        // Charging more, because the first charge was too low, is still possible.
+        assertThat(correct(wallet, charge, -5).status()).isEqualTo(201);
+        assertThat(api.balance(wallet)).isEqualTo(95);
+    }
+
+    @Test
+    void ofManySimultaneousRefundsOfOneChargeOnlyOneSucceeds() throws Exception {
+        String wallet = api.createWalletWith(100);
+        long charge = api.move(wallet, "charges", newKey(), 30).body().get("id").asLong();
+
+        var responses = Simultaneously.run(20, () -> correct(wallet, charge, 30));
+
+        assertThat(responses).filteredOn(r -> r.status() == 201).hasSize(1);
+        assertThat(responses).filteredOn(r -> r.status() == 409).hasSize(19);
+        assertThat(api.balance(wallet)).isEqualTo(100);
+    }
+
+    @Test
     void correctionOfAnotherWalletsEntryIsRejected() {
         String other = api.createWalletWith(10);
         long otherEntry = history(other, "").get("items").get(0).get("id").asLong();
@@ -118,6 +149,10 @@ class LedgerTest {
     @Test
     void historyOfUnknownWalletIsNotFound() {
         assertThat(api.get(path(newKey()) + "/transactions").status()).isEqualTo(404);
+    }
+
+    private WalletApi.Response correct(String wallet, long entry, long amount) {
+        return adjust(wallet, Map.of("amount", amount, "reason", "Correction", "correctsEntryId", entry));
     }
 
     private WalletApi.Response adjust(String wallet, Object body) {

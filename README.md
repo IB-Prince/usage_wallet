@@ -79,7 +79,7 @@ WHERE id = :id AND balance + :balanceChange - reserved - :reservedChange >= 0
 
 **One transaction.** The balance change, its ledger entry and the saved idempotent response commit together or not at all. A rejected request saves nothing, so it can be retried with the same key.
 
-**The database has the last word.** Check constraints refuse a negative balance and a capture above the reserved amount. A trigger refuses any update, delete or truncate on the ledger.
+**The database has the last word.** Check constraints refuse a negative balance and a capture above the reserved amount. Triggers refuse any update, delete or truncate on the ledger, a balance that does not match the last ledger entry, a change to a closed reservation, and refunding an entry twice.
 
 **One winner per reservation.** Capture, release and expiry each require the status to be `HELD`. An expiry job runs every 30 seconds.
 

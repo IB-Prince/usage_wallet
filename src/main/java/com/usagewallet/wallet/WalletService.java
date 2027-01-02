@@ -43,10 +43,7 @@ public class WalletService {
     /** Returns false if this payment was already credited. */
     @Transactional
     public boolean topUpFromStripe(UUID walletId, long credits, String stripeSessionId) {
-        // An update that changes nothing locks the wallet, so two events for one payment are checked in turn.
-        if (wallets.change(walletId, 0, 0) == 0) {
-            throw Problems.walletNotFound();
-        }
+        lock(walletId); // so two events for one payment are checked in turn
         if (ledger.existsByStripeSessionId(stripeSessionId)) {
             return false;
         }
@@ -64,8 +61,9 @@ public class WalletService {
         if (amount == 0) {
             throw Problems.invalidRequest("amount must not be zero.");
         }
-        if (correctsEntryId != null && !ledger.existsByWalletIdAndId(walletId, correctsEntryId)) {
-            throw Problems.invalidRequest("correctsEntryId is not an entry of this wallet.");
+        if (correctsEntryId != null) {
+            lock(walletId); // so two corrections of one entry are checked in turn
+            requireWithinEntry(walletId, correctsEntryId, amount);
         }
         return move(walletId, LedgerEntry.Type.ADJUSTMENT, amount, 0, null, null, correctsEntryId, reason);
     }
@@ -99,6 +97,23 @@ public class WalletService {
     @Transactional
     public void captureHold(UUID walletId, UUID reservationId, long held, long cost) {
         move(walletId, LedgerEntry.Type.CAPTURE, -cost, -held, reservationId, null, null, null);
+    }
+
+    /** Corrections may reverse an entry completely, but only once. Otherwise one charge could be refunded twice. */
+    private void requireWithinEntry(UUID walletId, long entryId, long amount) {
+        long original = ledger.findByWalletIdAndId(walletId, entryId)
+                .orElseThrow(() -> Problems.invalidRequest("correctsEntryId is not an entry of this wallet.")).getAmount();
+        long remaining = original + ledger.sumOfCorrections(entryId) + amount;
+        if (Long.signum(amount) != Long.signum(original) && Long.signum(remaining) == -Long.signum(original)) {
+            throw Problems.correctionExceedsEntry();
+        }
+    }
+
+    /** An update that changes nothing locks the wallet until the transaction ends. */
+    private void lock(UUID walletId) {
+        if (wallets.change(walletId, 0, 0) == 0) {
+            throw Problems.walletNotFound();
+        }
     }
 
     /** The only place that changes a balance: the update and its ledger entry always commit together. */
