@@ -21,7 +21,7 @@ docker compose up --build
 
 | Address | What it is |
 |---|---|
-| http://localhost:8080 | Demo page. Sign in as `admin` with your `ADMIN_PASSWORD`. |
+| http://localhost:8080 | Demo page, for local use. Off unless `DEMO_PAGE=true`, which Docker Compose sets. Sign in as `admin` with your `ADMIN_PASSWORD`. |
 | http://localhost:8080/swagger-ui.html | API documentation |
 | http://localhost:8080/actuator/health | Health check |
 

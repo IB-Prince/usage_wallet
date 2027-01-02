@@ -21,6 +21,10 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+  web:
+    resources:
+      # The only static files are the demo page. Off unless asked for.
+      add-mappings: ${DEMO_PAGE:false}
   jackson:
     deserialization:
       # Reject 1.5 credits instead of silently rounding it to 1.

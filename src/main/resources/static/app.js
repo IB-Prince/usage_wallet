@@ -5,9 +5,9 @@ const TOPUP_CENTS = 500;
 const CREDITS_PER_CENT = 10;
 const TYPES = { TOPUP: 'Top-up', CHARGE: 'Charge', CAPTURE: 'Job captured', ADJUSTMENT: 'Adjustment' };
 
-// Kept for this tab only, so that returning from Stripe does not need a second sign-in.
-let auth = sessionStorage.getItem('auth');
-let wallet = new URLSearchParams(location.search).get('wallet');
+// Kept in memory only, so returning from Stripe needs a new sign-in.
+let auth = null;
+let wallet = null;
 let entries = new Map();
 let olderFrom = null;
 let topupKey = null;
@@ -38,7 +38,6 @@ function show(signedIn) {
 
 function signOut(text = '', isError = false) {
   clearTimeout(timer);
-  sessionStorage.removeItem('auth');
   auth = null;
   entries.clear();
   show(false);
@@ -121,9 +120,7 @@ $('signin').addEventListener('submit', async event => {
       if (error.data?.walletId) return error.data.walletId; // this customer already has a wallet
       throw error;
     });
-    sessionStorage.setItem('auth', auth);
     $('password').value = '';
-    history.replaceState(null, '', '?wallet=' + wallet);
     say('');
     start();
   } catch (error) {
@@ -177,7 +174,6 @@ addEventListener('pageshow', () => { $('topup').disabled = false; });
 
 const outcome = new URLSearchParams(location.search).get('checkout');
 if (outcome) {
-  say(outcome === 'success' ? 'Payment sent. Credits appear as soon as Stripe confirms it.' : 'Payment cancelled.');
-  history.replaceState(null, '', '?wallet=' + wallet);
+  say(outcome === 'success' ? 'Payment sent. Sign in to see your credits, which appear as soon as Stripe confirms it.' : 'Payment cancelled.');
+  history.replaceState(null, '', '/');
 }
-if (auth && wallet) start();

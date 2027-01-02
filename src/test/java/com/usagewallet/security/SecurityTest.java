@@ -26,9 +26,16 @@ class SecurityTest {
     RestTestClient http;
 
     @ParameterizedTest
-    @ValueSource(strings = { "/", "/app.js", "/actuator/health", "/v3/api-docs", "/swagger-ui/index.html" })
-    void pageHealthAndDocsArePublic(String path) {
+    @ValueSource(strings = { "/actuator/health", "/v3/api-docs", "/swagger-ui/index.html" })
+    void healthAndDocsArePublic(String path) {
         http.get().uri(path).exchange().expectStatus().isOk();
+    }
+
+    /** It asks for an account password, so a deployment gets it only on request. */
+    @ParameterizedTest
+    @ValueSource(strings = { "/", "/index.html", "/app.js" })
+    void demoPageIsOffByDefault(String path) {
+        http.get().uri(path).exchange().expectStatus().isNotFound();
     }
 
     @Test
