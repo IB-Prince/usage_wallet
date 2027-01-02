@@ -13,18 +13,22 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** The database must refuse bad data even if the Java code is wrong. */
 @IntegrationTest
 class SchemaTest {
 
-    @Autowired
+    /** The owner, because the rules must hold even for an account that has every permission. */
     JdbcClient db;
 
     UUID wallet;
 
     @BeforeEach
-    void createWallet() {
+    void createWallet(@Autowired PostgreSQLContainer postgres) {
+        db = JdbcClient.create(new DriverManagerDataSource(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
         wallet = newWallet();
     }
 
@@ -165,6 +169,21 @@ class SchemaTest {
         run(sql, newWallet());
 
         assertViolates("idempotency_record_pkey", () -> run(sql, wallet));
+    }
+
+    /** SQL injection or a leaked app password must not be enough to rewrite history. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "UPDATE ledger_entry SET amount = 999",
+            "DELETE FROM ledger_entry",
+            "TRUNCATE ledger_entry",
+            "DELETE FROM wallet",
+            "ALTER TABLE ledger_entry DISABLE TRIGGER ALL",
+            "SET session_replication_role = replica",
+            "SELECT * FROM flyway_schema_history" })
+    void appAccountCannotBypassTheRules(String sql, @Autowired JdbcClient app) {
+        assertThatThrownBy(() -> app.sql(sql).update())
+                .hasStackTraceContaining(sql.startsWith("ALTER") ? "must be owner" : "permission denied");
     }
 
     private static void assertViolates(String constraint, ThrowingCallable action) {

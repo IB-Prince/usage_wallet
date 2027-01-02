@@ -10,7 +10,6 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistrar;
@@ -22,6 +21,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "usage-wallet.security.service-password=" + IntegrationTest.SERVICE_PASSWORD,
         "usage-wallet.security.admin-password=" + IntegrationTest.ADMIN_PASSWORD,
+        "DB_APP_PASSWORD=app-test-password",
         "usage-wallet.stripe.secret-key=sk_test_fake",
         "usage-wallet.stripe.webhook-secret=" + IntegrationTest.WEBHOOK_SECRET })
 @AutoConfigureRestTestClient
@@ -36,9 +36,18 @@ public @interface IntegrationTest {
     class Backends {
 
         @Bean
-        @ServiceConnection
         PostgreSQLContainer postgres() {
             return new PostgreSQLContainer("postgres:18-alpine");
+        }
+
+        /** Like production: the owner migrates, and the app runs as its own account. */
+        @Bean
+        DynamicPropertyRegistrar database(PostgreSQLContainer postgres) {
+            return registry -> {
+                registry.add("spring.datasource.url", postgres::getJdbcUrl);
+                registry.add("spring.flyway.user", postgres::getUsername);
+                registry.add("spring.flyway.password", postgres::getPassword);
+            };
         }
 
         @Bean

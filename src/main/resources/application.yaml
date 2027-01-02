@@ -3,12 +3,18 @@ spring:
     name: usage-wallet
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/usage_wallet}
-    username: ${DB_USER:usage_wallet}
-    password: ${DB_PASSWORD}
+    username: usage_wallet_app
+    password: ${DB_APP_PASSWORD}
     hikari:
       # One stuck wallet must not hold every connection. Both timeouts become a 503 that is safe to retry.
       connection-init-sql: SET lock_timeout = '2s'
       connection-timeout: 10000
+  flyway:
+    # The owner of the tables. Only migrations use it.
+    user: ${DB_USER:usage_wallet}
+    password: ${DB_PASSWORD}
+    placeholders:
+      app_password: ${DB_APP_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:

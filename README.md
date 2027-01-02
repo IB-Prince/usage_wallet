@@ -15,7 +15,7 @@ Built with Java 21, Spring Boot 4.2, PostgreSQL 18 and Flyway.
 You need Docker.
 
 ```bash
-cp .env.example .env      # then fill in the three passwords
+cp .env.example .env      # then fill in the four passwords
 docker compose up --build
 ```
 
@@ -125,6 +125,6 @@ stripe listen --forward-to localhost:8080/api/v1/stripe/webhook
 - **One busy wallet** processes its changes one at a time. A request that waits 2 seconds for it gets a 503 and can be retried with the same key. All wallets share one connection pool, so a stuck wallet can slow the others down for about that long.
 - **Late captures fail.** If a job outlives its reservation, the capture is rejected. Choose a long enough expiry.
 - **Idempotency records** are never deleted.
-- **The ledger trigger** stops mistakes, not a database owner, who could remove it.
+- **The ledger rules** stop the app's own database account, which cannot change entries or remove triggers. They cannot stop the database owner, which only migrations use.
 - **One product per deployment.** There are two shared accounts and no multi-tenancy.
 - **HTTPS is required** in front of any real deployment, because passwords are sent with every request.
