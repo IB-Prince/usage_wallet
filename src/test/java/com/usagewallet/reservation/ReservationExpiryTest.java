@@ -50,6 +50,29 @@ class ReservationExpiryTest {
     }
 
     @Test
+    void oneFailingReservationDoesNotStopTheOthers() {
+        String broken = api.createWalletWith(100);
+        String failing = reserve(broken, 60);
+        String healthy = api.createWalletWith(100);
+        String next = reserve(healthy, 60);
+        // Breaks the books on purpose: freeing these credits now violates a check constraint.
+        setReserved(broken, 0);
+        makeOverdue(db, failing);
+        makeOverdue(db, next);
+
+        expiry.expireOverdue();
+
+        assertThat(status(failing)).isEqualTo("HELD");
+        assertThat(status(next)).isEqualTo("EXPIRED");
+        assertWallet(healthy, 100, 0);
+
+        // It is tried again on a later run.
+        setReserved(broken, 60);
+        expiry.expireOverdue();
+        assertThat(status(failing)).isEqualTo("EXPIRED");
+    }
+
+    @Test
     void overdueReservationCannotBeCaptured() {
         String wallet = api.createWalletWith(100);
         String reservation = reserve(wallet, 60);
@@ -94,6 +117,10 @@ class ReservationExpiryTest {
                 .singleElement()
                 .satisfies(task -> assertThat(((FixedDelayTask) task.getTask()).getIntervalDuration())
                         .isEqualTo(Duration.ofSeconds(30)));
+    }
+
+    private void setReserved(String wallet, long reserved) {
+        db.sql("UPDATE wallet SET reserved = ? WHERE id = ?").params(reserved, UUID.fromString(wallet)).update();
     }
 
     static void makeOverdue(JdbcClient db, String reservation) {

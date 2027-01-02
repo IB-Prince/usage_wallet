@@ -8,8 +8,16 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 
-/** Calls the real HTTP API as the admin account, which may use every endpoint. */
-public record WalletApi(RestTestClient http) {
+/** Calls the real HTTP API, by default as the admin account, which may use every endpoint. */
+public record WalletApi(RestTestClient http, String user, String password) {
+
+    public WalletApi(RestTestClient http) {
+        this(http, "admin", IntegrationTest.ADMIN_PASSWORD);
+    }
+
+    public static WalletApi asService(RestTestClient http) {
+        return new WalletApi(http, "service", IntegrationTest.SERVICE_PASSWORD);
+    }
 
     public record Response(int status, MediaType contentType, JsonNode body) {
 
@@ -51,8 +59,8 @@ public record WalletApi(RestTestClient http) {
         return UUID.randomUUID().toString();
     }
 
-    private static Response send(RestTestClient.RequestHeadersSpec<?> request) {
-        var result = request.headers(h -> h.setBasicAuth("admin", IntegrationTest.ADMIN_PASSWORD))
+    private Response send(RestTestClient.RequestHeadersSpec<?> request) {
+        var result = request.headers(h -> h.setBasicAuth(user, password))
                 .exchange().returnResult(JsonNode.class);
         return new Response(result.getStatus().value(), result.getResponseHeaders().getContentType(),
                 result.getResponseBody());
