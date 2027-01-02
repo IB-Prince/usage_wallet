@@ -63,6 +63,18 @@ class ReservationTest {
         assertWallet(wallet, 100, 0);
     }
 
+    /** A misspelled optional field must not silently fall back to the default. */
+    @Test
+    void unknownFieldIsRejectedByName() {
+        String wallet = api.createWalletWith(100);
+
+        var response = reserve(wallet, Map.of("amount", 5, "expiresInSecond", 86400));
+
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.body().get("detail").asString()).contains("expiresInSecond");
+        assertWallet(wallet, 100, 0);
+    }
+
     @Test
     void cannotReserveMoreThanIsAvailable() throws Exception {
         String wallet = api.createWalletWith(100);

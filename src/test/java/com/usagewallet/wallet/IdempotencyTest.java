@@ -9,6 +9,7 @@ import com.usagewallet.WalletApi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 @IntegrationTest
@@ -67,6 +68,18 @@ class IdempotencyTest {
         assertThat(reused.status()).isEqualTo(422);
         assertThat(reused.problem()).isEqualTo("urn:usage-wallet:idempotency-key-reused");
         assertThat(api.balance(wallet)).isEqualTo(30);
+    }
+
+    /** Requests reject unknown fields, but a response saved by an older version must still be readable. */
+    @Test
+    void savedResponseWithARemovedFieldIsStillReturned(@Autowired JdbcClient db) {
+        String wallet = api.createWallet();
+        String key = newKey();
+        var first = api.move(wallet, "topups", key, 30);
+        db.sql("UPDATE idempotency_record SET response_body = replace(response_body, '{', '{\"removed\":1,') WHERE idempotency_key = ?")
+                .param(key).update();
+
+        assertThat(api.move(wallet, "topups", key, 30)).isEqualTo(first);
     }
 
     @Test

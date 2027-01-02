@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 /**
  * Spring already turns its own exceptions into problem details. This adds a stable type and which fields
@@ -47,6 +49,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             WebRequest request) {
         return super.createResponseEntity(body instanceof ProblemDetail problem ? Problems.withType(problem) : body,
                 headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException e,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (e.getCause() instanceof UnrecognizedPropertyException unknown) {
+            return handleExceptionInternal(e, ProblemDetail.forStatusAndDetail(status,
+                    "Unknown field: " + unknown.getPropertyName()), headers, status, request);
+        }
+        return super.handleHttpMessageNotReadable(e, headers, status, request);
     }
 
     @Override

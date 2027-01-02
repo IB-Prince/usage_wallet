@@ -11,6 +11,7 @@ import com.usagewallet.error.Problems;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
@@ -56,7 +57,9 @@ public class Idempotency {
             if (!stored.requestHash().equals(hash)) {
                 throw Problems.idempotencyKeyReused();
             }
-            return json.readValue(stored.responseBody(), responseType);
+            // A saved response may have a field that a later version removed.
+            return json.readerFor(responseType).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .readValue(stored.responseBody());
         }
 
         T response = action.get();

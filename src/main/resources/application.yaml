@@ -19,6 +19,8 @@ spring:
     deserialization:
       # Reject 1.5 credits instead of silently rounding it to 1.
       accept-float-as-int: false
+      # Reject a misspelled field instead of silently using its default.
+      fail-on-unknown-properties: true
 
 usage-wallet:
   security:
