@@ -1,16 +1,25 @@
 package com.usagewallet.security;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
+import java.nio.charset.StandardCharsets;
 
-/** The maximum is the longest input BCrypt accepts. */
-@Validated
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/** Checked here and not with annotations, because a validation error would print the rejected password in the logs. */
 @ConfigurationProperties("usage-wallet.security")
-record SecurityProperties(
-        @NotNull @Size(min = 16, max = 72) String servicePassword,
-        @NotNull @Size(min = 16, max = 72) String adminPassword) {
+record SecurityProperties(String servicePassword, String adminPassword) {
+
+    SecurityProperties {
+        check("servicePassword", servicePassword);
+        check("adminPassword", adminPassword);
+    }
+
+    /** The maximum is the longest input BCrypt accepts. */
+    private static void check(String name, String password) {
+        int bytes = password == null ? 0 : password.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes < 16 || bytes > 72) {
+            throw new IllegalArgumentException(name + " must have 16 to 72 bytes");
+        }
+    }
 
     @Override
     public String toString() {
