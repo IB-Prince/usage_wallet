@@ -29,11 +29,13 @@ class StripeCheckout {
 
     private final StripeProperties properties;
     private final WalletService wallets;
+    private final Idempotency idempotency;
     private final StripeClient stripe;
 
-    StripeCheckout(StripeProperties properties, WalletService wallets) {
+    StripeCheckout(StripeProperties properties, WalletService wallets, Idempotency idempotency) {
         this.properties = properties;
         this.wallets = wallets;
+        this.idempotency = idempotency;
         this.stripe = !properties.enabled() ? null : StripeClient.builder()
                 .setApiKey(properties.secretKey())
                 .setApiBase(properties.apiBase())
@@ -43,13 +45,20 @@ class StripeCheckout {
                 .build();
     }
 
-    /** Stripe enforces the idempotency key here, so no database transaction is open during the network call. */
+    /**
+     * No database transaction is open during the network call. Until the response is saved, Stripe enforces
+     * the idempotency key. Afterwards we do, because Stripe forgets keys and would start a second payment.
+     */
     CheckoutResponse start(UUID walletId, String key, long amountCents) {
         String stripeKey = Idempotency.scopedKey(walletId, key);
         if (stripe == null) {
             throw Problems.stripeDisabled();
         }
         wallets.requireWallet(walletId);
+        var saved = idempotency.saved(walletId, key, "checkout", amountCents, CheckoutResponse.class);
+        if (saved.isPresent()) {
+            return saved.get();
+        }
         long credits = amountCents * CREDITS_PER_CENT;
         var params = SessionCreateParams.builder()
                 .setMode(SessionCreateParams.Mode.PAYMENT)
@@ -71,7 +80,8 @@ class StripeCheckout {
         try {
             var session = stripe.v1().checkout().sessions()
                     .create(params, RequestOptions.builder().setIdempotencyKey(stripeKey).build());
-            return new CheckoutResponse(session.getId(), session.getUrl(), amountCents, credits);
+            var response = new CheckoutResponse(session.getId(), session.getUrl(), amountCents, credits);
+            return idempotency.once(walletId, key, "checkout", amountCents, CheckoutResponse.class, () -> response);
         } catch (IdempotencyException e) {
             throw Problems.idempotencyKeyReused();
         } catch (StripeException e) {

@@ -50,16 +50,36 @@ class CheckoutTest {
     }
 
     @Test
-    void repeatedRequestUsesTheSameStripeIdempotencyKey() {
+    void retryAfterAFailureUsesTheSameStripeIdempotencyKey() {
         String wallet = api.createWallet();
         String key = newKey();
 
-        checkout(wallet, key, 500);
+        stripe.status = 400;
+        assertThat(checkout(wallet, key, 500).status()).isEqualTo(502);
+        stripe.status = 200;
         checkout(wallet, key, 500);
         checkout(api.createWallet(), key, 500);
 
         var keys = stripe.requests.stream().map(FakeStripe.Request::idempotencyKey).toList();
         assertThat(keys.get(0)).isEqualTo(keys.get(1)).isNotEqualTo(keys.get(2));
+    }
+
+    /** Stripe forgets a key after a while. Asking it again could open a second payment for the same purchase. */
+    @Test
+    void repeatedRequestReturnsTheFirstPaymentWithoutAskingStripeAgain() {
+        String wallet = api.createWallet();
+        String key = newKey();
+
+        var first = checkout(wallet, key, 500);
+        stripe.response = stripe.response.replace("cs_test_1", "cs_test_2");
+
+        assertThat(checkout(wallet, key, 500)).isEqualTo(first);
+        assertThat(stripe.requests).hasSize(1);
+
+        var changed = checkout(wallet, key, 600);
+        assertThat(changed.status()).isEqualTo(422);
+        assertThat(changed.problem()).isEqualTo("urn:usage-wallet:idempotency-key-reused");
+        assertThat(stripe.requests).hasSize(1);
     }
 
     @ParameterizedTest
