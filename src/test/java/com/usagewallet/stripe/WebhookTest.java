@@ -2,14 +2,20 @@ package com.usagewallet.stripe;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Connection;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.stripe.net.Webhook;
 import com.usagewallet.IntegrationTest;
 import com.usagewallet.Simultaneously;
 import com.usagewallet.WalletApi;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -113,13 +119,39 @@ class WebhookTest {
 
     /** An error makes Stripe retry and show the failure in its dashboard, so a payment is not silently lost. */
     @Test
-    void paymentForAnUnknownWalletFailsAndStaysUnprocessed() {
-        String eventId = id("evt_");
+    void paymentForAnUnknownWalletFailsAndIsCreditedByALaterRetry() {
+        UUID unknown = UUID.randomUUID();
+        String event = event(id("evt_"), COMPLETED, "paid", unknown.toString());
 
-        assertThat(send(event(eventId, COMPLETED, "paid", UUID.randomUUID().toString()))).isEqualTo(404);
+        assertThat(send(event)).isEqualTo(404);
 
-        assertThat(db.sql("SELECT count(*) FROM stripe_event WHERE event_id = ?").param(eventId)
-                .query(Long.class).single()).isZero();
+        db.sql("INSERT INTO wallet (id, customer_id) VALUES (?, ?)").params(unknown, "customer-" + unknown).update();
+        assertThat(send(event)).isEqualTo(200);
+        assertThat(api.balance(unknown.toString())).isEqualTo(5000);
+    }
+
+    /** Anyone can call this endpoint, so it must not read an endless body into memory. */
+    @Test
+    void oversizedBodyIsRejected() {
+        assertThat(send("x".repeat(StripeController.MAX_EVENT_BYTES + 1), "t=1,v1=junk")).isEqualTo(413);
+        assertThat(send("x".repeat(StripeController.MAX_EVENT_BYTES), "t=1,v1=junk")).isEqualTo(400);
+    }
+
+    /** Otherwise junk requests compete with real charges for the few connections. */
+    @Test
+    void forgedEventIsRejectedWithoutADatabaseConnection(@Autowired HikariDataSource pool) throws Exception {
+        List<Connection> all = new ArrayList<>();
+        try {
+            for (int i = 0; i < pool.getMaximumPoolSize(); i++) {
+                all.add(pool.getConnection());
+            }
+            assertThat(CompletableFuture.supplyAsync(() -> send("{}", "t=1,v1=junk")).get(5, TimeUnit.SECONDS))
+                    .isEqualTo(400);
+        } finally {
+            for (Connection connection : all) {
+                connection.close();
+            }
+        }
     }
 
     private String event(String eventId, String type, String paymentStatus, String walletId) {

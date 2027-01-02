@@ -1,8 +1,11 @@
 package com.usagewallet.stripe;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+import com.usagewallet.error.Problems;
 import com.usagewallet.idempotency.Idempotency;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
@@ -21,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1")
 class StripeController {
+
+    /** Far above the size of a checkout event. */
+    static final int MAX_EVENT_BYTES = 1024 * 1024;
 
     /** The limits are Stripe's own for one USD payment. */
     record CheckoutRequest(@NotNull @Min(50) @Max(99_999_999) Long amountCents) {
@@ -42,10 +48,14 @@ class StripeController {
         return checkout.start(walletId, key, request.amountCents());
     }
 
-    /** Called by Stripe. The signature covers the exact bytes, so the body is read raw. */
+    /** Called by Stripe. The signature covers the exact bytes, so the body is read raw, but only up to a limit. */
     @PostMapping("/stripe/webhook")
     @SecurityRequirements
-    void webhook(@RequestBody byte[] payload, @RequestHeader("Stripe-Signature") String signature) {
+    void webhook(InputStream body, @RequestHeader("Stripe-Signature") String signature) throws IOException {
+        byte[] payload = body.readNBytes(MAX_EVENT_BYTES + 1);
+        if (payload.length > MAX_EVENT_BYTES) {
+            throw Problems.eventTooLarge();
+        }
         webhook.receive(new String(payload, StandardCharsets.UTF_8), signature);
     }
 }

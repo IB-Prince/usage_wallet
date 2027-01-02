@@ -9,9 +9,7 @@ import com.usagewallet.error.Problems;
 import com.usagewallet.wallet.WalletService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -25,18 +23,18 @@ class StripeWebhook {
 
     private final StripeProperties properties;
     private final WalletService wallets;
-    private final JdbcClient db;
     private final JsonMapper json;
 
-    StripeWebhook(StripeProperties properties, WalletService wallets, JdbcClient db, JsonMapper json) {
+    StripeWebhook(StripeProperties properties, WalletService wallets, JsonMapper json) {
         this.properties = properties;
         this.wallets = wallets;
-        this.db = db;
         this.json = json;
     }
 
-    /** The event record and the top-up commit together. If anything fails, Stripe sends the event again. */
-    @Transactional
+    /**
+     * Not transactional, so a request without a valid signature never takes a database connection.
+     * If anything fails, Stripe sends the event again.
+     */
     void receive(String payload, String signature) {
         if (!properties.enabled()) {
             throw Problems.stripeDisabled();
@@ -61,11 +59,6 @@ class StripeWebhook {
         }
 
         String eventId = event.get("id").asString();
-        int isNew = db.sql("INSERT INTO stripe_event (event_id, type) VALUES (?, ?) ON CONFLICT DO NOTHING")
-                .params(eventId, event.get("type").asString()).update();
-        if (isNew == 0) {
-            return;
-        }
         UUID walletId = UUID.fromString(metadata.get(StripeCheckout.WALLET_ID).asString());
         long credits = Long.parseLong(metadata.get(StripeCheckout.CREDITS).asString());
         boolean credited = wallets.topUpFromStripe(walletId, credits, session.get("id").asString());

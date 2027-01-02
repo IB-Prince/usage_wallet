@@ -53,6 +53,10 @@ public final class Problems {
         return problem(HttpStatus.BAD_GATEWAY, "stripe-error", "Stripe could not start the payment. Try again.");
     }
 
+    public static ErrorResponseException eventTooLarge() {
+        return problem(HttpStatus.CONTENT_TOO_LARGE, "event-too-large", "The event is too large.");
+    }
+
     public static ErrorResponseException idempotencyKeyReused() {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "idempotency-key-reused",
                 "This Idempotency-Key was already used for a different request.");

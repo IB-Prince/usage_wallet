@@ -83,7 +83,7 @@ WHERE id = :id AND balance + :balanceChange - reserved - :reservedChange >= 0
 
 **One winner per reservation.** Capture, release and expiry each require the status to be `HELD`. An expiry job runs every 30 seconds.
 
-**Stripe is credited once.** Credits are added only after a signed webhook says the payment is paid. Both the event id and the checkout session id are unique, because Stripe may repeat an event or send two events for one payment.
+**Stripe is credited once.** Credits are added only after a signed webhook says the payment is paid. The checkout session id is unique in the ledger, because Stripe may repeat an event or send two events for one payment.
 
 ## Tests
 

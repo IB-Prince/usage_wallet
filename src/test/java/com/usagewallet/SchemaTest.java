@@ -136,15 +136,6 @@ class SchemaTest {
         assertViolates("idempotency_record_pkey", () -> run(sql, wallet));
     }
 
-    @Test
-    void stripeEventIsRecordedOnce() {
-        String sql = "INSERT INTO stripe_event (event_id, type) VALUES (?, 'checkout.session.completed')";
-        String event = "evt_" + UUID.randomUUID();
-        run(sql, event);
-
-        assertViolates("stripe_event_pkey", () -> run(sql, event));
-    }
-
     private static void assertViolates(String constraint, ThrowingCallable action) {
         assertThatThrownBy(action).hasStackTraceContaining("\"" + constraint + "\"");
     }
